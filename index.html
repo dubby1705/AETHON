@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marswalk: Gale Crater visor</title>
+<style>
+:root{--amber:#ffc078;--cyan:#76e2d5;--red:#ff796f;--glass:rgba(14,19,26,.84);--line:rgba(219,231,242,.16);--text:#f1f3f5;--muted:#b6c0ca}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#10151c;color:var(--text);font:13px/1.5 "Segoe UI",Inter,system-ui,sans-serif}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.p{position:fixed;z-index:10;background:linear-gradient(145deg,rgba(25,31,40,.91),rgba(12,17,23,.84));border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 14px 36px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.045);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#stat{top:12px;left:12px;width:390px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;align-content:start}
+#stat div{display:flex;justify-content:space-between;align-items:center;gap:3px;min-width:0;font-size:11px;line-height:1.3}
+#stat b{color:var(--cyan);font-weight:600}
+#stat h1{grid-column:1/-1;font-size:15px;letter-spacing:.02em;margin:0 0 4px;padding-right:28px;color:var(--text)}
+#mapbox{top:12px;right:12px;width:300px}
+#mapHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:28px}
+.ui-kicker{display:block;color:var(--cyan);font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+#mapHead strong{font-size:11px;letter-spacing:.03em}
+.ui-chip{padding:2px 6px;border:1px solid rgba(118,226,213,.3);border-radius:999px;color:var(--cyan);font-size:9px;letter-spacing:.08em}
+#mini{display:block;width:152px;height:152px;margin:6px auto;border-radius:8px}
+#key{margin-top:6px;font-size:10px;line-height:1.4;color:var(--muted)}
+#ctl{top:262px;right:12px;bottom:12px;left:auto;width:300px;max-height:calc(100vh - 274px);padding:8px 10px;display:grid;align-content:start;gap:3px;overflow:auto}
+#ctl label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#ctl .rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:28px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+#ctl .rail-head strong{display:block;font-size:12px;line-height:1.2}
+#ctl .rail-section{margin-top:3px;color:var(--muted);font-size:9px;font-weight:700;line-height:1.2;letter-spacing:.12em;text-transform:uppercase}
+#ctl .grid-toggle{padding:6px 8px;border:1px solid rgba(118,226,213,.2);border-radius:8px;background:rgba(118,226,213,.045);font-size:11px}
+#ctl .grid-toggle input{margin:0}
+#ctl select,#ctl input[type=range]{width:150px}
+#ctl #fric{width:95px}
+select,#mtool input,#ollamaModel{background:rgba(8,12,17,.72);color:var(--text);border:1px solid rgba(185,201,216,.25);border-radius:8px;padding:5px 8px}
+input[type=range],input[type=checkbox]{accent-color:var(--cyan)}
+#goal{bottom:12px;left:50%;transform:translateX(-50%);text-align:center;min-width:300px;pointer-events:none}
+#goal{padding-right:30px}
+#goal b{color:var(--cyan)}
+#goal .route-metrics{display:none;justify-content:center;gap:10px;margin-top:5px;padding-top:4px;border-top:1px solid var(--line);font-size:10px;line-height:1.3}
+#goal .route-metrics.active{display:flex}
+#goal .route-metrics span{white-space:nowrap}
+#alert{top:12px;left:50%;transform:translateX(-50%);display:none;color:#fff;background:rgba(91,28,30,.94);border-color:var(--red);max-width:44vw;text-align:center}
+#help{bottom:12px;left:12px;right:auto;max-width:330px;padding-right:30px;font-size:11px;color:var(--muted)}
+#cross{position:fixed;z-index:2;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:1px solid rgba(255,255,255,.5);border-radius:50%;pointer-events:none}
+#photo{right:12px;bottom:150px;width:230px;display:none;padding:6px}#photo img{width:100%;display:block;border-radius:3px}
+#ctl button,#gtools button,#mtool button,#locClose,#factRefresh{background:rgba(255,255,255,.055);color:var(--text);border:1px solid rgba(202,216,229,.2);border-radius:8px;padding:6px 9px;font:inherit;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+#ctl button:hover,#gtools button:hover,#mtool button:hover,#locClose:hover,#factRefresh:hover{background:rgba(255,192,120,.13);border-color:rgba(255,192,120,.48);transform:translateY(-1px)}
+#stat .panel-close,#mapbox .panel-close,#ctl .panel-close,#goal .panel-close,#help .panel-close,#photo .panel-close,#hudManager .panel-close,#terrainGallery .panel-close{position:absolute;top:7px;right:8px;z-index:2;display:grid;width:24px;height:24px;place-items:center;padding:0;border:1px solid rgba(202,216,229,.2);border-radius:7px;background:rgba(8,12,17,.72);color:var(--muted);font:16px/1 "Segoe UI",sans-serif;cursor:pointer;pointer-events:auto;transition:color .16s ease,border-color .16s ease,background .16s ease}
+#stat .panel-close:hover,#mapbox .panel-close:hover,#ctl .panel-close:hover,#goal .panel-close:hover,#help .panel-close:hover,#photo .panel-close:hover,#hudManager .panel-close:hover,#terrainGallery .panel-close:hover{background:rgba(118,226,213,.12);border-color:var(--cyan);color:var(--text)}
+.panel-close:focus-visible,#hudToggle:focus-visible,#hudManager button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#hudToggle{top:12px;left:50%;z-index:20;transform:translateX(-50%);padding:5px 11px;border-color:rgba(118,226,213,.28);color:var(--cyan);font:inherit;cursor:pointer}
+#hudManager{display:none;top:52px;left:50%;z-index:21;width:238px;transform:translateX(-50%);padding:12px}
+#hudManager.open{display:block}
+#hudMenuHead{padding-right:28px;margin-bottom:8px}
+#hudPanelList{display:grid;gap:5px}
+#hudManager .hud-item,#hudRestoreAll{display:flex;width:100%;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid rgba(202,216,229,.16);border-radius:7px;background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:11px;cursor:pointer}
+#hudManager .hud-item:hover,#hudRestoreAll:hover{border-color:rgba(118,226,213,.45);background:rgba(118,226,213,.08)}
+#hudManager .hud-state{color:var(--cyan);font-size:10px}
+#hudRestoreAll{justify-content:center;margin-top:8px;color:var(--cyan)}
+.hud-hidden{display:none!important}
+#ctl #bR{border-color:rgba(118,226,213,.38);color:var(--cyan)}
+#ctl #bB{border-color:rgba(255,121,111,.35);color:#ffaaa2}
+#ctl button:focus-visible,#gtools button:focus-visible,#mtool button:focus-visible,#locClose:focus-visible,#factRefresh:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#rinfo{font-size:11px;color:var(--muted)}
+#fricnote{font-size:10px;color:var(--muted);line-height:1.25}
+#ctl button{padding:4px 8px}
+#mapview{position:fixed;inset:0;z-index:50;display:none;background:#120c0a}#big{display:block;width:100%;height:100%;cursor:grab}
+#galeview{position:fixed;inset:0;z-index:60;display:none;background:#120c0a}
+#galeCanvas{display:block;width:100%;height:100%;cursor:crosshair}
+#gtools{top:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;z-index:61;flex-wrap:wrap;max-width:94vw}
+#galeinfo{left:12px;top:144px;z-index:61;width:360px;max-width:calc(100vw - 24px);color:var(--muted);pointer-events:none}
+#milestones{white-space:pre-line;font-size:10px;line-height:1.35;color:#fff}
+#galelegend{right:12px;bottom:12px;z-index:61;width:340px;max-width:calc(100vw - 24px);color:var(--muted);pointer-events:none}
+#terrainGallery{display:none;right:12px;top:76px;z-index:62;width:320px;max-width:calc(100vw - 24px);color:var(--muted)}
+#terrainGallery h2{margin:0 30px 4px 0;color:#fff;font-size:12px}
+#terrainGallery p{margin:0 0 8px;font-size:10px;line-height:1.35}
+#dtmLayers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.dtm-layer{min-width:0;padding:5px;background:rgba(255,255,255,.05);color:var(--text);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:10px;text-align:left;cursor:pointer}
+.dtm-layer[aria-pressed=true]{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan)}
+.dtm-layer img{display:block;width:100%;height:58px;margin-bottom:4px;object-fit:cover;background:#111720;border-radius:5px}
+#mtool{top:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;z-index:51;flex-wrap:wrap;max-width:94vw}
+#mtool input{width:240px;font:inherit}
+#mro{position:fixed;bottom:12px;left:12px;z-index:51;color:var(--muted)}
+#shareStatus{position:fixed;right:12px;bottom:12px;z-index:61;max-width:320px;font-size:11px;color:var(--muted);display:none}
+#locPanel{display:none;right:12px;bottom:12px;z-index:80;width:340px;max-width:calc(100vw - 24px);max-height:min(72vh,calc(100vh - 180px));overflow:auto;color:var(--muted)}
+#locPanel.open{display:block}
+#locHeader{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#locHeader h2{margin:0;color:#fff;font-size:13px}
+#locHeader p,#locPanel p{margin:4px 0}
+#nasaPhoto,#tilePhoto{width:100%;max-height:190px;object-fit:contain;display:none;background:#0b1016;border-radius:8px}
+#nasaCaption,#tileCaption{font-size:10px;line-height:1.4;color:var(--muted)}
+#locFact{padding:9px;background:rgba(7,12,17,.55);border:1px solid rgba(118,226,213,.18);border-left:3px solid var(--cyan);border-radius:8px;color:var(--text);min-height:36px}
+#ollamaRow{display:flex;align-items:center;gap:6px;margin-top:8px}
+#ollamaModel{min-width:0;width:100px;padding:4px;font:inherit}
+#nasaSource{color:var(--cyan);text-decoration:none}
+#nasaSource:hover{text-decoration:underline}
+.loc-label{color:var(--cyan);font-weight:bold}
+.bad{color:var(--red)!important}
+.warn{color:var(--amber)!important}
+.grip-key{position:fixed;right:12px;bottom:12px;z-index:51;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:8px 10px;color:var(--text);font-size:11px;display:none}
+.grip-key span{display:inline-block;width:10px;height:10px;margin:0 4px 0 8px;border-radius:2px}
+@media(min-width:1101px){#goal{left:calc(50% + 70px)}}
+@media(min-width:801px) and (max-width:1100px){#goal{left:12px;right:auto;top:208px;bottom:auto;transform:none;width:390px;min-width:0}}
+@media(max-width:480px){#goal{display:none}}
+@media(max-width:1000px){#mapbox{display:none}#ctl{top:12px;max-height:calc(100vh - 24px)}}
+@media(max-width:800px){#help{display:none}}
+@media(max-width:800px){#stat{top:8px;left:8px;width:min(330px,calc(100vw - 16px));max-height:30vh;overflow:auto}#ctl{top:auto;right:auto;left:8px;bottom:8px;width:min(320px,calc(100vw - 16px));max-height:56vh;overflow:auto}#goal{left:auto;right:8px;top:auto;bottom:8px;transform:none;min-width:0;max-width:calc(100vw - 336px)}#goal .route-metrics{flex-wrap:wrap;justify-content:flex-start;gap:3px 6px}#goal .route-metrics span{white-space:normal}#gtools{left:8px;right:8px;transform:none;max-width:none;justify-content:center}#galeinfo{top:126px;width:190px;font-size:9px}#milestones{font-size:9px}#galelegend{display:none}#terrainGallery{top:auto;bottom:12px;right:8px;width:min(300px,calc(100vw - 16px));max-height:42vh;overflow:auto}}
+</style></head><body>
+<canvas id="gl"></canvas><div id="cross"></div>
+<button id="hudToggle" class="p" type="button" aria-controls="hudManager" aria-expanded="false">HUD</button>
+<section id="hudManager" class="p" aria-label="HUD panel visibility">
+ <div id="hudMenuHead"><span class="ui-kicker">Display options</span><button class="panel-close" id="hudMenuClose" type="button" aria-label="Close HUD menu">×</button></div>
+ <div id="hudPanelList"></div>
+ <button id="hudRestoreAll" type="button">Restore all panels</button>
+</section>
+<div id="alert" class="p"></div>
+<div id="stat" class="p">
+ <button class="panel-close" type="button" data-hide-panel="stat" aria-label="Hide telemetry panel">×</button>
+ <h1>Gale Crater, Mount Sharp foothills</h1>
+ <div>Heading <b id="hd">0°</b></div>
+ <div>Elevation <b id="el">-</b></div>
+ <div>Ground here <b id="gr">-</b></div>
+ <div>Assumed μ <b id="mu">0.50</b></div>
+ <div>Slip threshold <b id="slp">45.0°</b></div>
+ <div>Traction use <b id="trac">0%</b></div>
+ <div>Grip status <b id="grip">GOOD</b></div>
+ <div>EVA time <b id="tm">0:00</b></div>
+ <div>PLSS temp <b id="thm">27.0°C</b></div>
+ <div>Suit air left <b id="o2">8:00</b></div>
+ <div>Dose so far <b id="ds">0.000 mSv</b></div>
+ <div>Distance to base <b id="db">0 m</b></div>
+ <div>Return margin <b id="mg">-</b></div>
+</div>
+<div id="mapbox" class="p">
+ <button class="panel-close" type="button" data-hide-panel="mapbox" aria-label="Hide field map">×</button>
+ <div id="mapHead"><div><span class="ui-kicker">Field map</span><strong>Local terrain</strong></div><span class="ui-chip">DTM</span></div>
+ <canvas id="mini" width="200" height="200"></canvas>
+ <div id="key">Green under 10° · yellow 10-20° · red 20-30° · black over 30°. Amber square: base; cyan dots: science stops.</div>
+</div>
+<div id="ctl" class="p">
+ <button class="panel-close" type="button" data-hide-panel="ctl" aria-label="Hide mission controls">×</button>
+ <div class="rail-head"><div><span class="ui-kicker">Mission control</span><strong>Terrain systems</strong></div><span class="ui-chip">SIM</span></div>
+ <div class="rail-section">Surface analysis</div>
+ <label>Layer <select id="lay"><option value="lit">Terrain, lit by sun</option><option value="haz">Slope hazard</option><option value="hill">Hillshade</option><option value="grip">Grip margin</option></select></label>
+ <label class="grid-toggle">Elevation wireframe <input id="gridOverlay" type="checkbox" aria-label="Show animated elevation wireframe"></label>
+ <label>Assumed soil μ <input id="fric" type="range" min="0.20" max="0.80" step="0.05" value="0.50"><b id="fricv">0.50</b></label>
+ <div id="fricnote">Illustrative μ assumption, not a measured terrain layer. Grip use = tan(slope) / μ.</div>
+ <label>Local time <input id="tod" type="range" min="8" max="16" step="0.25" value="12"><b id="todv">12:00</b></label>
+ <label>View <select id="vw"><option value="fp">Astronaut (eye level)</option><option value="ov">Overhead</option></select></label>
+ <label><span>Solar particle event</span><input id="sev" type="checkbox"></label>
+ <div class="rail-section">Route planning</div>
+ <button id="bR">Plan route to next stop (R)</button><button id="bF">Follow route (F)</button><button id="bB">ABORT: route to base (B)</button><button id="bM">Open full map (M)</button><div id="rinfo"></div>
+</div>
+<div id="mapview"><canvas id="big"></canvas>
+ <div id="mtool" class="p"><input id="q" placeholder="Search: base, stop 2, or lat, lon"><button id="mlay">Map: photo</button><button id="mopt">Optimize tour</button><button id="mgo">Walk to pin</button><button id="mgale">Gale overview</button><button id="shareBtn">Share live position</button><button id="mx">Close (M)</button></div>
+ <div id="mro" class="p">Drag to pan, wheel to zoom, click to drop a pin, plan a safe route, and view NASA imagery plus an Ollama fact.</div></div>
+<div id="shareStatus" class="p"></div>
+<section id="locPanel" class="p" aria-live="polite" aria-labelledby="locTitle">
+ <div id="locHeader"><div><h2 id="locTitle">NASA location report</h2><p id="locCoords"></p><p id="locRover"></p></div><button id="locClose" type="button" aria-label="Close location report">×</button></div>
+ <p id="nasaStatus">Searching NASA's image archive…</p>
+ <img id="nasaPhoto" alt="">
+ <p id="nasaCaption"></p>
+ <a id="nasaSource" target="_blank" rel="noopener noreferrer" style="display:none">Open NASA image record</a>
+ <div id="tileFigure" style="display:none;margin-top:8px"><span class="loc-label">Exact map location · HiRISE tile</span><img id="tilePhoto" alt="HiRISE image crop around the selected Mars coordinates"><p id="tileCaption"></p></div>
+ <p class="loc-label" style="margin-top:10px">Ollama fun fact</p>
+ <p id="locFact">Waiting for the NASA location context…</p>
+ <div id="ollamaRow"><label for="ollamaModel">Model</label><input id="ollamaModel" value="llama3.2" autocomplete="off"><button id="factRefresh" type="button">Generate</button></div>
+ <p id="ollamaStatus">Start Ollama locally and install the selected model (default: llama3.2).</p>
+ <p style="font-size:10px">NASA imagery is archived, not a live camera feed. The rover image may not show this exact pin.</p>
+</section>
+<div id="galeview"><canvas id="galeCanvas"></canvas>
+ <div id="gtools" class="p"><b>GALE CRATER · HISTORIC CURIOSITY TRACK (NOT LIVE)</b><button id="gCenter">Center on local terrain</button><button id="gLayers" aria-expanded="false">Terrain gallery</button><button id="gShare">Share live position</button><button id="gClose">Back to local map</button></div>
+ <div id="galeinfo" class="p"><b>Approximate mission landmarks</b><div id="milestones"></div><div style="font-size:10px;margin-top:5px">Click a location for NASA archive imagery and an Ollama fact. Waypoints end at Sol 5073; NASA images are not a live feed.</div></div>
+ <div id="terrainGallery" class="p"><button id="terrainGalleryClose" class="panel-close" type="button" aria-label="Close terrain gallery">×</button><h2>Local HiRISE / DTM views</h2><p>Choose an image for the amber 4 km terrain tile. Elevation colors are visualized from the bundled DTM, not natural color.</p><div id="dtmLayers"></div></div>
+ <div id="galelegend" class="p">White line: historical Curiosity traverse · Amber box: 4 km HiRISE/DTM tile · Cyan: local explorer · Magenta: shared tab</div>
+</div>
+<div id="gripkey" class="grip-key">Traction demand / assumed μ:
+ <span style="background:#35b96f"></span>&lt;65%
+ <span style="background:#e5c846"></span>65-85%
+ <span style="background:#ef8c38"></span>85-100%
+ <span style="background:#e34b4b"></span>&gt;100% (slip)
+</div>
+<div id="photo" class="p"><button class="panel-close" type="button" data-hide-panel="photo" aria-label="Hide Curiosity stop photo">×</button><img id="pimg" alt="Curiosity view at this stop"></div>
+<div id="goal" class="p"><button class="panel-close" type="button" data-hide-panel="goal" aria-label="Hide navigation panel">×</button><div>Next stop <b id="ns">-</b> &nbsp; bearing <b id="nb">-</b> &nbsp; <b id="nd">-</b></div><div id="routeMetrics" class="route-metrics" aria-live="polite"><span>Total <b id="routeTotal">-</b></span><span>Remaining <b id="routeRemaining">-</b></span><span>ETA <b id="routeEta">-</b></span></div></div>
+<div id="help" class="p"><button class="panel-close" type="button" data-hide-panel="help" aria-label="Hide controls help">×</button>Space jumps (Mars gravity). M opens the full map. Click the view to look around. W A S D to walk, Shift to hurry, V to switch view, mouse wheel zooms the overhead view. You cannot walk onto ground steeper than 20°.</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+const li=s=>new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=()=>no(s);m.src=s});
+const say=(t,ms)=>{const a=$('alert');a.textContent=t;a.style.display='block';clearTimeout(say.t);if(ms)say.t=setTimeout(()=>a.style.display='none',ms)};
+const hudPanels=[
+ {id:'stat',label:'Telemetry',available:()=>true},
+ {id:'mapbox',label:'Field map',available:()=>innerWidth>1000},
+ {id:'ctl',label:'Mission controls',available:()=>true},
+ {id:'goal',label:'Next stop',available:()=>innerWidth>480},
+ {id:'help',label:'Controls help',available:()=>innerWidth>800},
+ {id:'photo',label:'Stop photo',available:()=>$('photo').dataset.ready==='true'}
+];
+function updateHudMenu(){
+ const list=$('hudPanelList');list.textContent='';
+ hudPanels.filter(panel=>panel.available()).forEach(panel=>{
+  const element=$(panel.id),hidden=element.classList.contains('hud-hidden');
+  const button=document.createElement('button'),label=document.createElement('span'),state=document.createElement('span');
+  button.type='button';button.className='hud-item';button.setAttribute('aria-pressed',String(!hidden));
+  label.textContent=panel.label;state.className='hud-state';state.textContent=hidden?'Show':'Hide';
+  button.append(label,state);button.onclick=()=>setHudPanel(panel.id,hidden);list.append(button);
+ });
+}
+function setHudPanel(id,visible){
+ const panel=$(id);if(!panel)return;
+ panel.classList.toggle('hud-hidden',!visible);
+ if(id==='photo'&&visible)panel.style.display='block';
+ updateHudMenu();
+}
+function setHudMenuOpen(open){
+ $('hudManager').classList.toggle('open',open);$('hudToggle').setAttribute('aria-expanded',String(open));
+ if(open)updateHudMenu();
+}
+$('hudToggle').onclick=()=>setHudMenuOpen(!$('hudManager').classList.contains('open'));
+$('hudMenuClose').onclick=()=>setHudMenuOpen(false);
+$('hudRestoreAll').onclick=()=>hudPanels.forEach(panel=>{if(panel.available())setHudPanel(panel.id,true)});
+document.querySelectorAll('[data-hide-panel]').forEach(button=>button.onclick=()=>setHudPanel(button.dataset.hidePanel,false));
+addEventListener('resize',()=>{if($('hudManager').classList.contains('open'))updateHudMenu()});
+Promise.all([fetch('height.json').then(r=>r.json()),li('slope.png'),li('hillshade.png'),fetch('grid.json').then(r=>r.json()),li('ortho.png').catch(()=>null),fetch('meta.json').then(r=>r.json()),fetch('MSL_waypoints.json').then(r=>r.ok?r.json():null).catch(()=>null)]).then(start)
+ .catch(e=>say('Missing file: '+e+'. Run "python -m http.server" in this folder and open http://localhost:8000',0));
+
+function start([hj,slopeImg,hillImg,gj,orthoImg,mj,waypointData]){
+const H=hj.n,ext=hj.extent_m,cell=ext/(H-1),hmin=hj.min,h=Float32Array.from(hj.h);
+// ground class from the slope picture: 0 green, 1 yellow, 2 red, 3 black
+const sc=document.createElement('canvas');sc.width=slopeImg.width;sc.height=slopeImg.height;
+const sx=sc.getContext('2d');sx.drawImage(slopeImg,0,0);const sd=sx.getImageData(0,0,sc.width,sc.height).data;
+const cls=(x,z)=>{const u=Math.min(sc.width-1,Math.max(0,x/ext*sc.width|0)),v=Math.min(sc.height-1,Math.max(0,z/ext*sc.height|0));
+ const i=(v*sc.width+u)*4,r=sd[i],g=sd[i+1];return r+g+sd[i+2]<90?3:(r>200&&g<100?2:(r>200?1:0))};
+const GN=['Flat, safe (under 10°)','Moderate (10-20°)','Steep (20-30°)','Cliff (over 30°)'];
+let soilMu=0.5;
+const hAt=(x,z)=>{const fx=Math.min(H-1.001,Math.max(0,x/cell)),fz=Math.min(H-1.001,Math.max(0,z/cell));
+ const c=fx|0,r=fz|0,tx=fx-c,tz=fz-r,a=h[r*H+c],b=h[r*H+c+1],d=h[(r+1)*H+c],e=h[(r+1)*H+c+1];
+ return (a*(1-tx)+b*tx)*(1-tz)+(d*(1-tx)+e*tx)*tz-hmin};
+const roverFeatures=waypointData?(waypointData.features||waypointData):[];
+const roverPoints=roverFeatures.map(f=>{const p=f.properties||{},c=(f.geometry||{}).coordinates||[];return {sol:Number(p.sol),lon:Number(c[0]),lat:Number(c[1])}})
+ .filter(p=>Number.isFinite(p.sol)&&Number.isFinite(p.lon)&&Number.isFinite(p.lat)).sort((a,b)=>a.sol-b.sol);
+
+// 3D terrain from the 1 m DTM (about 10 m mesh, 2 m texture)
+const pos=new Float32Array(H*H*3),uv=new Float32Array(H*H*2),idx=[];
+for(let r=0;r<H;r++)for(let c=0;c<H;c++){const i=r*H+c;pos.set([c*cell,h[i]-hmin,r*cell],i*3);uv.set([c/(H-1),1-r/(H-1)],i*2);
+ if(r<H-1&&c<H-1)idx.push(i,i+H,i+1,i+1,i+H,i+H+1)}
+const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
+const T=m=>{const t=new THREE.Texture(m);t.needsUpdate=true;t.anisotropy=8;t.encoding=THREE.sRGBEncoding;return t};
+// Blend the HiRISE image with local DTM shading so the texture follows the terrain relief.
+const S2=2048,cv=document.createElement('canvas');cv.width=cv.height=S2;const cx=cv.getContext('2d');
+cx.drawImage(orthoImg||hillImg,0,0,S2,S2);cx.globalCompositeOperation='multiply';cx.fillStyle='#e8a070';cx.fillRect(0,0,S2,S2);
+cx.globalAlpha=.28;cx.drawImage(hillImg,0,0,S2,S2);cx.globalAlpha=1;
+const gn=document.createElement('canvas');gn.width=gn.height=512;const gx=gn.getContext('2d'),gd=gx.createImageData(512,512);
+for(let i=0;i<gd.data.length;i+=4){const v=150+Math.random()*105;gd.data[i]=gd.data[i+1]=gd.data[i+2]=v;gd.data[i+3]=255}
+gx.putImageData(gd,0,0);cx.globalAlpha=.14;cx.fillStyle=cx.createPattern(gn,'repeat');cx.fillRect(0,0,S2,S2);cx.globalAlpha=1;
+const surf=new THREE.CanvasTexture(cv);surf.anisotropy=8;surf.encoding=THREE.sRGBEncoding;
+const elevationCanvas=document.createElement('canvas');elevationCanvas.width=elevationCanvas.height=512;
+const elevationCtx=elevationCanvas.getContext('2d'),elevationData=elevationCtx.createImageData(512,512);
+let elevationMax=hmin;for(let i=0;i<h.length;i++)elevationMax=Math.max(elevationMax,h[i]);
+const elevationStops=[[0,[74,34,27]],[.25,[139,55,36]],[.5,[192,99,51]],[.75,[225,164,94]],[1,[247,224,175]]];
+function elevationColor(t){
+ for(let i=1;i<elevationStops.length;i++)if(t<=elevationStops[i][0]){
+  const [a,ca]=elevationStops[i-1],[b,cb]=elevationStops[i],f=(t-a)/(b-a);
+  return ca.map((v,k)=>Math.round(v+(cb[k]-v)*f));
+ }
+ return elevationStops[elevationStops.length-1][1];
+}
+for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+ const sourceX=Math.min(H-1,Math.floor(x/512*H)),sourceY=Math.min(H-1,Math.floor(y/512*H));
+ const color=elevationColor((h[sourceY*H+sourceX]-hmin)/(elevationMax-hmin||1)),i=(y*512+x)*4;
+ elevationData.data[i]=color[0];elevationData.data[i+1]=color[1];elevationData.data[i+2]=color[2];elevationData.data[i+3]=255;
+}
+elevationCtx.putImageData(elevationData,0,0);
+const reliefCanvas=document.createElement('canvas');reliefCanvas.width=reliefCanvas.height=512;
+const reliefCtx=reliefCanvas.getContext('2d');reliefCtx.drawImage(elevationCanvas,0,0,512,512);
+reliefCtx.globalCompositeOperation='multiply';reliefCtx.globalAlpha=.58;reliefCtx.drawImage(hillImg,0,0,512,512);
+const galeDTMLayers=[
+ {id:'ortho',name:'HiRISE image',description:'HiRISE ortho image with a Mars tint',image:cv},
+ {id:'hillshade',name:'DTM hillshade',description:'Relief shaded from the elevation model',image:hillImg},
+ {id:'slope',name:'Slope classes',description:'Green safe slopes through red and black steep terrain',image:slopeImg},
+ {id:'elevation',name:'Color elevation',description:'False-color elevation from the DTM grid',image:elevationCanvas},
+ {id:'relief',name:'Shaded elevation',description:'DTM elevation colors blended with hillshade',image:reliefCanvas}
+];
+const gripCanvas=document.createElement('canvas');gripCanvas.width=gripCanvas.height=512;
+function drawGripMap(){
+ const gc=gripCanvas.getContext('2d'),im=gc.createImageData(gripCanvas.width,gripCanvas.height),d=im.data,step=12;
+ for(let y=0;y<gripCanvas.height;y++)for(let x=0;x<gripCanvas.width;x++){
+  const wx=(x+.5)/gripCanvas.width*ext,wz=(y+.5)/gripCanvas.height*ext;
+  const dx=(hAt(wx+step,wz)-hAt(wx-step,wz))/(2*step),dz=(hAt(wx,wz+step)-hAt(wx,wz-step))/(2*step);
+  const use=Math.tan(Math.atan(Math.hypot(dx,dz)))/soilMu,i=(y*gripCanvas.width+x)*4;
+  const color=use<.65?[53,185,111]:use<.85?[229,200,70]:use<1?[239,140,56]:[227,75,75];
+  d[i]=color[0];d[i+1]=color[1];d[i+2]=color[2];d[i+3]=255;
+ }
+ gc.putImageData(im,0,0);
+}
+drawGripMap();
+const hillTexture=T(hillImg),bumpTexture=new THREE.Texture(hillImg);bumpTexture.needsUpdate=true;bumpTexture.anisotropy=8;
+const mats={lit:new THREE.MeshStandardMaterial({map:surf,bumpMap:bumpTexture,bumpScale:.35,roughness:.98,metalness:0}),haz:new THREE.MeshBasicMaterial({map:T(slopeImg)}),hill:new THREE.MeshBasicMaterial({map:hillTexture}),grip:new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(gripCanvas)})};
+const R=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+const S=new THREE.Scene(),sky=0xd9a273;S.background=new THREE.Color(sky);S.fog=new THREE.Fog(sky,400,3200);
+const cam=new THREE.PerspectiveCamera(70,1,.3,6000);cam.rotation.order='YXZ';
+const sun=new THREE.DirectionalLight(0xfff0dd,1.1),SD=new THREE.Vector3(0,1,0);S.add(sun,sun.target,new THREE.AmbientLight(0xffd9b8,.35),new THREE.HemisphereLight(0xdac6ae,0x51382d,.3));
+sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-300,right:300,top:300,bottom:-300,near:1,far:3200});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0002;sun.shadow.normalBias=.08;sun.shadow.radius=1.5;
+const skyU={hor:{value:new THREE.Color(.85,.64,.46)},top:{value:new THREE.Color(.5,.4,.36)},sd:{value:new THREE.Vector3(0,1,0)}};
+const mesh=new THREE.Mesh(geo,mats.lit);mesh.castShadow=mesh.receiveShadow=true;S.add(mesh);
+const gridStep=Math.max(3,Math.floor(H/80)),gridRows=[];
+for(let r=0;r<H;r+=gridStep)gridRows.push(r);
+if(gridRows[gridRows.length-1]!==H-1)gridRows.push(H-1);
+const gridPositions=[];
+for(const r of gridRows)for(let c=0;c<H-1;c++){
+ const y0=h[r*H+c]-hmin+1.5,y1=h[r*H+c+1]-hmin+1.5;
+ gridPositions.push(c*cell,y0,r*cell,(c+1)*cell,y1,r*cell);
+}
+for(let c=0;c<H;c+=gridStep)for(let r=0;r<H-1;r++){
+ const y0=h[r*H+c]-hmin+1.5,y1=h[(r+1)*H+c]-hmin+1.5;
+ gridPositions.push(c*cell,y0,r*cell,c*cell,y1,(r+1)*cell);
+}
+if((H-1)%gridStep!==0)for(let r=0;r<H-1;r++){
+ const c=H-1,y0=h[r*H+c]-hmin+1.5,y1=h[(r+1)*H+c]-hmin+1.5;
+ gridPositions.push(c*cell,y0,r*cell,c*cell,y1,(r+1)*cell);
+}
+const gridGeo=new THREE.BufferGeometry();gridGeo.setAttribute('position',new THREE.Float32BufferAttribute(gridPositions,3));
+const gridMaterial=new THREE.ShaderMaterial({
+ uniforms:{uColor:{value:new THREE.Color(0x64e5dc)},uOpacity:{value:0},uNearEnd:{value:130},uTime:{value:0}},
+ transparent:true,depthWrite:false,
+ vertexShader:'varying float vDistance;void main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.);vDistance=length(mvPosition.xyz);gl_Position=projectionMatrix*mvPosition;}',
+ fragmentShader:'uniform vec3 uColor;uniform float uOpacity,uNearEnd,uTime;varying float vDistance;void main(){float nearFade=smoothstep(12.,uNearEnd,vDistance);float farFade=1.-smoothstep(5200.,6200.,vDistance);float pulse=.92+.08*sin(uTime*1.5+vDistance*.015);gl_FragColor=vec4(uColor,uOpacity*nearFade*farFade*pulse);}'
+});
+const terrainGrid=new THREE.LineSegments(gridGeo,gridMaterial);terrainGrid.visible=false;terrainGrid.frustumCulled=false;terrainGrid.renderOrder=2;S.add(terrainGrid);
+const skyM=new THREE.Mesh(new THREE.SphereGeometry(5000,24,12),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
+ vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform vec3 hor,top,sd;varying vec3 v;void main(){vec3 c=mix(hor,top,smoothstep(0.,.6,v.y));float k=max(dot(normalize(v),normalize(sd)),0.);c+=vec3(.2,.42,.75)*pow(k,18.)*.55*(1.-sd.y)+vec3(1.,.85,.6)*pow(k,220.)*.5;gl_FragColor=vec4(c,1.);}'}));
+skyM.frustumCulled=false;skyM.renderOrder=-2;S.add(skyM);
+const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(90,12,8),new THREE.MeshBasicMaterial({color:0xfff3dc,fog:false}));sunDisc.frustumCulled=false;S.add(sunDisc);
+const beacon=(x,z,col)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,4,10),new THREE.MeshBasicMaterial({color:col}));m.position.set(x,hAt(x,z)+2,z);m.castShadow=true;S.add(m);return m};
+
+// base: nearest flat ground to the middle of the map
+let hab={x:ext/2,z:ext/2};
+search:for(let rad=0;rad<900;rad+=20)for(let a=0;a<6.3;a+=.5){const x=ext/2+rad*Math.cos(a),z=ext/2+rad*Math.sin(a);
+ if(cls(x,z)==0&&cls(x+15,z)==0&&cls(x-15,z)==0&&cls(x,z+15)==0&&cls(x,z-15)==0){hab={x,z};break search}}
+beacon(hab.x,hab.z,0xffb347);
+// science stops: raised ground (ridge crests) on safe ground, 400-1500 m from base
+const cands=[];
+for(let r=12;r<H-12;r+=6)for(let c=12;c<H-12;c+=6){let s=0,k=0;
+ for(let a=-10;a<=10;a+=5)for(let b=-10;b<=10;b+=5){s+=h[(r+a)*H+c+b];k++}
+ const x=c*cell,z=r*cell,d=Math.hypot(x-hab.x,z-hab.z),pr=h[r*H+c]-s/k;
+ if(pr>0&&d>400&&d<1500&&cls(x,z)==0)cands.push({x,z,pr})}
+cands.sort((a,b)=>b.pr-a.pr);
+const stops=[];for(const q of cands){if(stops.every(s=>Math.hypot(s.x-q.x,s.z-q.z)>500))stops.push(q);if(stops.length==4)break}
+stops.forEach(s=>{s.m=beacon(s.x,s.z,0x7ee7ff);s.done=false});
+// scattered rocks: more on rougher ground
+{const N=7000,ro=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshLambertMaterial({color:0xffffff}),N),mt=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),sc3=new THREE.Vector3(),p3=new THREE.Vector3(),col=new THREE.Color();let n=0;
+ for(let t=0;t<N*6&&n<N;t++){const x=Math.random()*ext,z=Math.random()*ext,k=cls(x,z);if(k>1||Math.random()>(k?.9:.22)||Math.hypot(x-hab.x,z-hab.z)<25)continue;
+  const r=.15+Math.pow(Math.random(),3)*1.7;e.set(Math.random()*6,Math.random()*6,Math.random()*6);q.setFromEuler(e);sc3.set(r,r*.6,r);p3.set(x,hAt(x,z)+r*.15,z);
+  mt.compose(p3,q,sc3);ro.setMatrixAt(n,mt);const v=.28+Math.random()*.3;col.setRGB(v*1.15,v*.75,v*.55);ro.setColorAt(n,col);n++}
+ ro.count=n;ro.instanceMatrix.needsUpdate=true;ro.instanceColor.needsUpdate=true;ro.castShadow=ro.receiveShadow=true;S.add(ro)}
+
+// state
+const P={x:hab.x+20,z:hab.z+20},keys={};let J=0,vy=0,lx=P.x,lz=P.z,ft=0,yaw=0,pitch=0,walked=0,view='fp',D=500,last=P.x+','+P.z,trail=[[P.x,P.z]];
+const WALK=0.7,AIR=8*3600,DOSE_H=0.67/24;
+const suitState={vx:0,vz:0,tempC:27.0,thermalWarning:0,gripWarning:0};
+function terrainSlopeAt(x,z){
+ const s=12,dx=(hAt(x+s,z)-hAt(x-s,z))/(2*s),dz=(hAt(x,z+s)-hAt(x,z-s))/(2*s);
+ const rise=Math.hypot(dx,dz),angle=Math.atan(rise);
+ return {degrees:angle*180/Math.PI,rise,angle,downX:-dx/(rise||1),downZ:-dz/(rise||1)};
+}
+const terrainSlopeDeg=(x,z)=>terrainSlopeAt(x,z).degrees;
+function thermalUpdate(dt){
+ const h=Number($('tod').value);
+ const solar=(Math.max(0,Math.sin((h-6)*Math.PI/12)));
+ const grade=terrainSlopeDeg(P.x,P.z);
+ const speed=Math.hypot(suitState.vx,suitState.vz);
+ const metabolic=18 + grade*0.9 + speed*7.5;
+ const solarHeat=26*solar;
+ const cooling=110 + 40*Math.max(0,Math.sin((h-8)*Math.PI/8)) + 20*Math.max(0,1-Math.abs(h-12)/8);
+ const net=metabolic + solarHeat - cooling;
+ suitState.tempC += (net * dt) / 55;
+ suitState.tempC -= 0.08 * dt;
+ suitState.tempC=Math.max(22.5,Math.min(34, suitState.tempC));
+ if(suitState.tempC>30.5 && !suitState.thermalWarning){
+  suitState.thermalWarning=1;
+  say('PLSS thermal margin is low: slow down, rest, or seek shade.',2500);
+ } else if(suitState.tempC<29.5){
+  suitState.thermalWarning=0;
+ }
+ return {temp:suitState.tempC, load:net, cool:cooling};
+}
+// route planner: A* over the 5 m cost grid (no-go ground is blocked, steep and rough ground costs more)
+const G=gj.w,CM=gj.cell_m,cost=gj.cost,rgp=new THREE.Group();S.add(rgp);
+let path=null,pi=0,auto=false,routePoints=[],routeDistances=[],routeTargets=[],routeTargetIndex=0,routeProgressDistance=0,routeProgressSegment=0,routeLength=0,routeLabel='',routeGlow=null,routeCore=null,routeArrow=null,gridFade=0,gridTarget=0;
+const cellOf=(x,z)=>Math.min(G-1,Math.max(0,z/CM|0))*G+Math.min(G-1,Math.max(0,x/CM|0));
+function astar(sx,sz,tx,tz){const s0=cellOf(sx,sz),t=cellOf(tx,tz),tr=t/G|0,tc=t%G,g=new Float32Array(G*G).fill(1e9),from=new Int32Array(G*G).fill(-1),cl=new Uint8Array(G*G),hp=[];
+ const push=(f,i)=>{hp.push([f,i]);let k=hp.length-1;while(k>0){const q=(k-1)>>1;if(hp[q][0]<=hp[k][0])break;[hp[q],hp[k]]=[hp[k],hp[q]];k=q}};
+ const pop=()=>{const top=hp[0],last=hp.pop();if(hp.length){hp[0]=last;let k=0;for(;;){const l=2*k+1,r=l+1;let m=k;if(l<hp.length&&hp[l][0]<hp[m][0])m=l;if(r<hp.length&&hp[r][0]<hp[m][0])m=r;if(m==k)break;[hp[m],hp[k]]=[hp[k],hp[m]];k=m}}return top};
+ g[s0]=0;push(0,s0);
+ while(hp.length){const i=pop()[1];if(cl[i])continue;cl[i]=1;if(i==t)break;const r=i/G|0,c=i%G;
+  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=G||cc>=G)continue;const j=rr*G+cc;if(cl[j]||cost[j]>=9000)continue;
+   const ng=g[i]+(cost[i]+cost[j])/2*(dr&&dc?1.414:1);if(ng<g[j]){g[j]=ng;from[j]=i;const a=Math.abs(rr-tr),b=Math.abs(cc-tc);push(ng+Math.max(a,b)+.414*Math.min(a,b),j)}}}
+ if(from[t]<0&&s0!=t)return null;const out=[];for(let i=t;i!=-1;i=from[i])out.push([(i%G+.5)*CM,((i/G|0)+.5)*CM]);return out.reverse()}
+function clearRoute(){
+ while(rgp.children.length){const object=rgp.children[0];rgp.remove(object);if(object.geometry)object.geometry.dispose();if(object.material)object.material.dispose()}
+ routePoints=[];routeDistances=[];routeTargets=[];routeTargetIndex=0;routeProgressDistance=0;routeProgressSegment=0;routeLength=0;routeLabel='';routeGlow=routeCore=routeArrow=null;
+ $('routeMetrics').classList.remove('active');
+}
+function updateRouteProgress(){
+ if(routePoints.length<2)return;
+ let closest=Infinity,bestDistance=routeProgressDistance,bestSegment=routeProgressSegment;
+ for(let i=Math.max(0,routeProgressSegment-1);i<routePoints.length-1;i++){
+  const a=routePoints[i],b=routePoints[i+1],dx=b.x-a.x,dz=b.z-a.z,length2=dx*dx+dz*dz;
+  const t=length2?Math.max(0,Math.min(1,((P.x-a.x)*dx+(P.z-a.z)*dz)/length2)):0;
+  const x=a.x+dx*t,z=a.z+dz*t,d2=(P.x-x)*(P.x-x)+(P.z-z)*(P.z-z);
+  if(d2<closest){closest=d2;bestDistance=routeDistances[i]+t*(routeDistances[i+1]-routeDistances[i]);bestSegment=i}
+ }
+ if(closest<60*60){routeProgressDistance=Math.max(routeProgressDistance,bestDistance);routeProgressSegment=bestSegment}
+}
+function formatRouteDistance(distance){return distance>=1000?(distance/1000).toFixed(2)+' km':Math.round(distance)+' m'}
+function formatRouteEta(seconds){
+ if(seconds<=0)return 'Arrived';
+ const totalSeconds=Math.ceil(seconds);
+ if(totalSeconds<60)return totalSeconds+' sec';
+ const minutes=Math.ceil(totalSeconds/60);
+ return minutes>=60?Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0')+' min':minutes+' min';
+}
+function updateRouteArrow(){
+ if(!routeArrow)return;
+ while(routeTargetIndex<routeTargets.length){
+  const index=routeTargets[routeTargetIndex],target=routePoints[index];
+  if(Math.hypot(P.x-target.x,P.z-target.z)<=4||routeProgressDistance>=routeDistances[index])routeTargetIndex++;
+  else break;
+ }
+ if(routeTargetIndex>=routeTargets.length){routeArrow.visible=false;return}
+ const index=routeTargets[routeTargetIndex],target=routePoints[index];
+ let tangent=index+1;
+ while(tangent<routePoints.length-1&&routeDistances[tangent]-routeDistances[index]<20)tangent++;
+ if(index===routePoints.length-1)tangent=index-1;
+ const next=routePoints[tangent],dx=index===routePoints.length-1?target.x-next.x:next.x-target.x,dz=index===routePoints.length-1?target.z-next.z:next.z-target.z,length=Math.hypot(dx,dz)||1;
+ const forwardX=dx/length,forwardZ=dz/length,sideX=forwardZ,sideZ=-forwardX;
+ const shape=[[-.8,-2.5],[.8,-2.5],[.8,.4],[2.4,.4],[0,3.8],[-2.4,.4],[-.8,.4]];
+ const positions=routeArrow.geometry.getAttribute('position');
+ shape.forEach((point,i)=>{
+  const x=target.x+sideX*point[0]+forwardX*point[1],z=target.z+sideZ*point[0]+forwardZ*point[1];
+  positions.setXYZ(i,x,hAt(x,z)+.55,z);
+ });
+ positions.needsUpdate=true;routeArrow.geometry.computeVertexNormals();routeArrow.geometry.computeBoundingSphere();
+ routeArrow.visible=true;
+}
+function updateRouteReadout(){
+ if(!path){$('routeMetrics').classList.remove('active');return}
+ updateRouteProgress();updateRouteArrow();
+ const remaining=Math.max(0,routeLength-routeProgressDistance);
+ const speed=auto?16:Math.max(WALK,Math.hypot(suitState.vx,suitState.vz));
+ const eta=formatRouteEta(remaining/speed);
+ $('routeTotal').textContent=formatRouteDistance(routeLength);
+ $('routeRemaining').textContent=formatRouteDistance(remaining);
+ $('routeEta').textContent=eta;$('routeMetrics').classList.add('active');
+ $('rinfo').textContent=routeLabel+' · Total '+formatRouteDistance(routeLength)+' · Remaining '+formatRouteDistance(remaining)+' · ETA '+eta;
+}
+function showPath(p,label){
+ clearRoute();path=p;pi=0;let len=0;
+ routeLabel=label;
+ for(let i=0;i<p.length;i++){
+  const [x,z]=p[i];routePoints.push(new THREE.Vector3(x,hAt(x,z)+.9,z));
+  if(i)len+=routePoints[i].distanceTo(routePoints[i-1]);
+  routeDistances.push(len);
+ }
+ routeLength=len;
+ if(routePoints.length>1){
+  const glowGeo=new THREE.BufferGeometry().setFromPoints(routePoints),coreGeo=new THREE.BufferGeometry().setFromPoints(routePoints);
+  routeGlow=new THREE.Line(glowGeo,new THREE.LineBasicMaterial({color:0x00d9ff,transparent:true,opacity:.32,depthWrite:false}));
+  routeCore=new THREE.Line(coreGeo,new THREE.LineBasicMaterial({color:0x9bfff2,transparent:true,opacity:.88,depthWrite:false}));
+  routeGlow.renderOrder=routeCore.renderOrder=3;rgp.add(routeGlow,routeCore);
+  for(let i=1,next=40;i<routePoints.length;i++)while(routeDistances[i]>=next){routeTargets.push(i);next+=40}
+  if(routeTargets[routeTargets.length-1]!==routePoints.length-1)routeTargets.push(routePoints.length-1);
+  const arrowGeo=new THREE.BufferGeometry();arrowGeo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(21),3));
+  arrowGeo.setIndex([0,1,2,0,2,6,2,3,4,2,4,6,4,5,6]);
+  arrowGeo.computeVertexNormals();
+  routeArrow=new THREE.Mesh(arrowGeo,new THREE.MeshBasicMaterial({color:0x58ffe3,transparent:true,opacity:.92,side:THREE.DoubleSide,depthWrite:false}));
+  routeArrow.renderOrder=4;rgp.add(routeArrow);
+ }
+ updateRouteReadout();return true;
+}
+function plan(tx,tz,label){const p=astar(P.x,P.z,tx,tz);if(!p){path=null;clearRoute();$('rinfo').textContent='No safe route found.';return false}return showPath(p,label)}
+function optimizeTour(){
+ const remaining=stops.filter(s=>!s.done),combined=[],order=[],unreachable=[];let x=P.x,z=P.z;
+ while(remaining.length){
+  let best=-1,bestPath=null,bestLength=Infinity;
+  for(let i=0;i<remaining.length;i++){
+   const candidate=astar(x,z,remaining[i].x,remaining[i].z);if(!candidate)continue;
+   let length=0;for(let j=1;j<candidate.length;j++)length+=Math.hypot(candidate[j][0]-candidate[j-1][0],candidate[j][1]-candidate[j-1][1]);
+   if(length<bestLength){best=i;bestPath=candidate;bestLength=length}
+  }
+  if(best<0){unreachable.push(...remaining.map(s=>stops.indexOf(s)+1));remaining.length=0;break}
+  const stop=remaining.splice(best,1)[0];order.push(stops.indexOf(stop)+1);
+  combined.push(...(combined.length?bestPath.slice(1):bestPath));x=stop.x;z=stop.z;
+ }
+ const back=astar(x,z,hab.x,hab.z);if(!back){say('Tour optimization failed: no safe return route to base.',4000);return false}
+ combined.push(...(combined.length?back.slice(1):back));
+ auto=false;showPath(combined,'Optimized safe tour (greedy A* legs), stops '+(order.join(' → ')||'none')+' → base'+(unreachable.length?'; skipped unreachable stop(s): '+unreachable.join(', '):''));return true;
+}
+const nextStop=()=>stops.filter(s=>!s.done).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
+const doPlan=()=>{const s=nextStop();return s?plan(s.x,s.z,'Route to stop '+(stops.indexOf(s)+1)):plan(hab.x,hab.z,'Route to base')};
+const doFollow=()=>{if(path||doPlan())auto=true};
+const doAbort=()=>{if(plan(hab.x,hab.z,'ABORT route to base')){auto=true;say('ABORT: following the safest route back to base.',3500)}};
+$('bR').onclick=doPlan;$('bF').onclick=doFollow;$('bB').onclick=doAbort;
+// dust: wind-blown motes near you, plus puffs from footsteps and landings that fall under Mars gravity with drag
+const NP=1800,AMB=1200,pp=new Float32Array(NP*3),pv=new Float32Array(NP*3),pa=new Float32Array(NP),pl=new Float32Array(NP),ps=new Float32Array(NP),pgm=new THREE.BufferGeometry();
+pgm.setAttribute('position',new THREE.BufferAttribute(pp,3));pgm.setAttribute('alpha',new THREE.BufferAttribute(pa,1));pgm.setAttribute('size',new THREE.BufferAttribute(ps,1));
+const pts=new THREE.Points(pgm,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{col:{value:new THREE.Color(.78,.55,.38)},px:{value:innerHeight*Math.min(devicePixelRatio,2)/1.4}},
+ vertexShader:'attribute float alpha;attribute float size;varying float a;uniform float px;void main(){a=alpha;vec4 m=modelViewMatrix*vec4(position,1.);gl_PointSize=size*px/(-m.z);gl_Position=projectionMatrix*m;}',
+ fragmentShader:'uniform vec3 col;varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(col,a*smoothstep(1.,.2,d));}'}));pts.frustumCulled=false;S.add(pts);
+let pn=0;for(let i=0;i<AMB;i++){pp[i*3]=P.x+(Math.random()-.5)*120;pp[i*3+1]=hAt(P.x,P.z)+Math.random()*25;pp[i*3+2]=P.z+(Math.random()-.5)*120;ps[i]=.25+Math.random()*.5;pa[i]=.12}
+function puff(x,y,z,n){for(let k=0;k<n;k++){const i=AMB+(pn++)%(NP-AMB);pp[i*3]=x+Math.random()-.5;pp[i*3+1]=y+.1;pp[i*3+2]=z+Math.random()-.5;
+ pv[i*3]=(Math.random()-.5)*1.6;pv[i*3+1]=.6+Math.random()*1.6;pv[i*3+2]=(Math.random()-.5)*1.6;pl[i]=1+Math.random()*1.5;ps[i]=.6+Math.random()*.9}}
+function stepParticles(dt){const wx=2.2,wz=.8,tt=performance.now()/900;
+ for(let i=0;i<AMB;i++){pp[i*3]+=wx*dt;pp[i*3+2]+=wz*dt+Math.sin(tt+i)*.15*dt;
+  if(Math.abs(pp[i*3]-P.x)>60)pp[i*3]=P.x-Math.sign(pp[i*3]-P.x)*59;if(Math.abs(pp[i*3+2]-P.z)>60)pp[i*3+2]=P.z-Math.sign(pp[i*3+2]-P.z)*59;
+  const g=hAt(pp[i*3],pp[i*3+2]);if(pp[i*3+1]<g+.3||pp[i*3+1]>g+30)pp[i*3+1]=g+.5+Math.random()*20}
+ for(let i=AMB;i<NP;i++){if(pl[i]<=0){pa[i]=0;continue}pl[i]-=dt;pv[i*3+1]-=3.71*dt*.35;const dr=Math.exp(-1.6*dt);pv[i*3]=pv[i*3]*dr+wx*dt*.5;pv[i*3+1]*=dr;pv[i*3+2]*=dr;
+  pp[i*3]+=pv[i*3]*dt;pp[i*3+1]+=pv[i*3+1]*dt;pp[i*3+2]+=pv[i*3+2]*dt;pa[i]=Math.max(0,Math.min(.55,pl[i]*.5))}
+ pgm.attributes.position.needsUpdate=pgm.attributes.alpha.needsUpdate=pgm.attributes.size.needsUpdate=true}
+// full map: pan, zoom, search, click a spot to plan a safe route there
+const MV=$('mapview'),bc=$('big'),bx=bc.getContext('2d');let mv={x:ext/2,z:ext/2,s:.3},pin=null,mlay=0,mopen=false,dg=null;
+const livePeers=new Map(),shareId=Math.random().toString(36).slice(2),liveChannel=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('marswalk-gale-live-v1');
+let liveSharing=false,shareTimer=null;
+const toLL=(x,z)=>[mj.lat_top+(mj.lat_bottom-mj.lat_top)*z/ext,mj.lon_left+(mj.lon_right-mj.lon_left)*x/ext];
+const nasaSearchCache=new Map(),MARS_RADIUS=3396190;
+let locationRequest=0,selectedLocation=null,activeFactController=null;
+function closestRoverPoint(lat,lon){
+ let best=null,bestDistance=Infinity;
+ roverPoints.forEach(point=>{
+  const toRad=Math.PI/180,dLat=(point.lat-lat)*toRad,dLon=(point.lon-lon)*toRad;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat*toRad)*Math.cos(point.lat*toRad)*Math.sin(dLon/2)**2;
+  const distance=2*MARS_RADIUS*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  if(distance<bestDistance){best=point;bestDistance=distance}
+ });
+ return best?{point:best,distance:bestDistance}:null;
+}
+function imageSol(item){
+ const text=[item.data&&item.data[0]&&item.data[0].description,item.data&&item.data[0]&&item.data[0].title].filter(Boolean).join(' ');
+ const matches=[...text.matchAll(/\b(\d{1,3}(?:,\d{3})?|\d{1,5})(?:st|nd|rd|th)?\s+(?:Martian\s+day,\s+or\s+sol|sol)\b/gi)];
+ return matches.length?Number(matches[0][1].replace(/,/g,'')):null;
+}
+function nasaImagesForSol(sol){
+ const approximateDate=new Date(Date.UTC(2012,7,6)+Math.max(0,sol-1)*88775*1000);
+ const targetYear=approximateDate.getUTCFullYear(),currentYear=new Date().getUTCFullYear();
+ const yearStart=Math.max(2012,targetYear-2),yearEnd=Math.max(yearStart,Math.min(currentYear,targetYear+1));
+ const cacheKey=yearStart+'-'+yearEnd;
+ if(!nasaSearchCache.has(cacheKey)){
+  const query=new URLSearchParams({q:'Curiosity rover Mount Sharp Gale Crater',media_type:'image',year_start:String(yearStart),year_end:String(yearEnd),page_size:'100'});
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+  const request=fetch('https://images-api.nasa.gov/search?'+query.toString(),{signal:controller.signal})
+   .then(response=>{if(!response.ok)throw new Error('NASA Images API returned HTTP '+response.status);return response.json()})
+   .then(data=>{
+    const items=data.collection&&data.collection.items||[];
+    if(!items.length)throw new Error('NASA returned no Curiosity image results for this time period.');
+    return items;
+   }).finally(()=>clearTimeout(timeout));
+  nasaSearchCache.set(cacheKey,request);
+ }
+ return nasaSearchCache.get(cacheKey).then(items=>items.map(item=>({item,sol:imageSol(item)}))
+  .sort((a,b)=>{
+   const aHasSol=Number.isFinite(a.sol),bHasSol=Number.isFinite(b.sol);
+   if(aHasSol&&bHasSol)return Math.abs(a.sol-sol)-Math.abs(b.sol-sol);
+   if(aHasSol!==bHasSol)return aHasSol?-1:1;
+   const target=approximateDate.getTime(),aDate=Date.parse(a.item.data&&a.item.data[0]&&a.item.data[0].date_created)||0,bDate=Date.parse(b.item.data&&b.item.data[0]&&b.item.data[0].date_created)||0;
+   return Math.abs(aDate-target)-Math.abs(bDate-target);
+  })[0].item);
+}
+function drawPinCrop(lat,lon){
+ if(!orthoImg||lat>mj.lat_top||lat<mj.lat_bottom||lon<mj.lon_left||lon>mj.lon_right){$('tileFigure').style.display='none';return false}
+ const width=orthoImg.naturalWidth||orthoImg.width,height=orthoImg.naturalHeight||orthoImg.height;
+ const centerX=(lon-mj.lon_left)/(mj.lon_right-mj.lon_left)*width,centerY=(mj.lat_top-lat)/(mj.lat_top-mj.lat_bottom)*height;
+ const cropWidth=width*.14,cropHeight=height*.14,sourceX=Math.max(0,Math.min(width-cropWidth,centerX-cropWidth/2)),sourceY=Math.max(0,Math.min(height-cropHeight,centerY-cropHeight/2));
+ const crop=document.createElement('canvas');crop.width=320;crop.height=180;
+ crop.getContext('2d').drawImage(orthoImg,sourceX,sourceY,cropWidth,cropHeight,0,0,crop.width,crop.height);
+ $('tilePhoto').src=crop.toDataURL('image/jpeg',.84);$('tilePhoto').style.display='block';$('tileFigure').style.display='block';
+ $('tileCaption').textContent='Static crop of the bundled HiRISE orthorectified image, centered on this pin.';
+ return true;
+}
+function generateFunFact(requestId){
+ const context=selectedLocation;
+ if(!context||context.requestId!==requestId)return;
+ const model=$('ollamaModel').value.trim();
+ if(!model){$('ollamaStatus').textContent='Enter the name of an Ollama model installed on this computer.';return}
+ $('locFact').textContent='Generating a NASA-grounded fact…';$('ollamaStatus').textContent='Connecting to local Ollama…';
+ const source=context.photo&&context.photo.data&&context.photo.data[0];
+ const nasaContext=source&&source.description?source.description:
+  'NASA describes Gale Crater as Curiosity’s landing site. The crater contains Mount Sharp, a layered mountain about 5 kilometers tall; studying its layers helps scientists learn how Mars changed over time.';
+ const prompt='Write exactly one concise, interesting Mars fun fact (one or two sentences) using only the NASA source text below. Do not invent details, and do not claim the source image shows the selected pin. If the source is about a different location, make the fact clearly about Gale Crater or Curiosity in general. Coordinates: '+context.lat.toFixed(5)+'° latitude, '+context.lon.toFixed(5)+'° longitude. Nearest recorded Curiosity waypoint: Sol '+context.nearest.point.sol+', about '+(context.nearest.distance/1000).toFixed(1)+' km away. NASA source text: '+nasaContext;
+ if(activeFactController)activeFactController.abort();
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),120000);
+ activeFactController=controller;
+ let answer='';
+ fetch('http://localhost:11434/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model,prompt:prompt,stream:true,options:{temperature:.3,num_predict:120}}),signal:controller.signal})
+  .then(response=>{
+   if(!response.ok)throw new Error('Ollama returned HTTP '+response.status);
+   if(!response.body||!response.body.getReader)throw new Error('This browser does not support Ollama streaming.');
+   const reader=response.body.getReader(),decoder=new TextDecoder();
+   let buffer='';
+   const readLine=line=>{
+    if(!line.trim())return;
+    const data=JSON.parse(line);
+    if(data.error)throw new Error(data.error);
+    if(typeof data.response==='string'){
+     answer+=data.response;
+     if(locationRequest===requestId&&activeFactController===controller){
+      $('locFact').textContent=answer.trimStart();
+      $('ollamaStatus').textContent='Receiving the NASA-grounded response from '+model+'…';
+     }
+    }
+   };
+   const readNext=()=>reader.read().then(result=>{
+    buffer+=decoder.decode(result.value||new Uint8Array(),{stream:!result.done});
+    const lines=buffer.split(/\r?\n/);buffer=lines.pop();
+    lines.forEach(readLine);
+    if(result.done){if(buffer.trim())readLine(buffer);return answer}
+    return readNext();
+   });
+   return readNext();
+  })
+  .then(()=>{
+   if(locationRequest!==requestId||activeFactController!==controller)return;
+   if(!answer.trim())throw new Error('Ollama returned an empty fact.');
+   $('locFact').textContent=answer.trim();$('ollamaStatus').textContent='Generated locally with '+model+'.';
+  })
+  .catch(error=>{
+   if(locationRequest!==requestId||activeFactController!==controller)return;
+   if(!answer.trim())$('locFact').textContent='Could not generate the fact.';
+   const issue=error.name==='AbortError'?'Ollama timed out after 120 seconds.':'Ollama request failed: '+error.message+'.';
+   $('ollamaStatus').textContent=issue+' Check that Ollama is running, "'+model+'" is installed, and this page’s origin is allowed by OLLAMA_ORIGINS.';
+  }).finally(()=>{
+   clearTimeout(timeout);
+   if(activeFactController===controller)activeFactController=null;
+  });
+}
+function showLocation(lat,lon){
+ if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+ const requestId=++locationRequest,nearest=closestRoverPoint(lat,lon);
+ if(!nearest){say('Curiosity waypoint data is unavailable; cannot match this location to a rover sol.',4000);return}
+ if(activeFactController){activeFactController.abort();activeFactController=null}
+ selectedLocation={lat:lat,lon:lon,nearest:nearest,photo:null,requestId:requestId};
+ $('locCoords').textContent=Math.abs(lat).toFixed(5)+'° '+(lat<0?'S':'N')+', '+Math.abs(lon).toFixed(5)+'° '+(lon<0?'W':'E');
+ $('locRover').textContent='Nearest Curiosity track: Sol '+nearest.point.sol+' · '+(nearest.distance/1000).toFixed(1)+' km away';
+ $('nasaPhoto').style.display='none';$('nasaSource').style.display='none';$('nasaCaption').textContent='';
+ $('nasaStatus').textContent='Searching NASA’s image archive near Sol '+nearest.point.sol+'…';
+ $('locFact').textContent='Waiting for the NASA location context…';$('ollamaStatus').textContent='Needs Ollama running locally at http://localhost:11434.';
+ drawPinCrop(lat,lon);$('locPanel').classList.add('open');
+ nasaImagesForSol(nearest.point.sol).then(item=>{
+  if(locationRequest!==requestId)return;
+  const metadata=item.data&&item.data[0],links=item.links||[];
+  const image=links.find(link=>link.render==='image'&&/~medium\./.test(link.href))||links.find(link=>link.render==='image'&&link.href);
+  if(!metadata||!image)throw new Error('NASA image result did not include displayable image metadata.');
+  selectedLocation.photo=item;
+  $('nasaPhoto').src=image.href;$('nasaPhoto').alt=metadata.title||'NASA Curiosity Mars image';$('nasaPhoto').style.display='block';
+  $('nasaStatus').textContent='Closest NASA archive image'+(imageSol(item)!==null?' · Sol '+imageSol(item):'');
+  $('nasaCaption').textContent=(metadata.title||'Curiosity Mars image')+' · NASA archive record '+(metadata.date_created?metadata.date_created.slice(0,10):'date unavailable')+'. Not guaranteed to show this exact pin.';
+  const nasaId=metadata.nasa_id;
+  if(nasaId){$('nasaSource').href='https://images.nasa.gov/details/'+encodeURIComponent(nasaId);$('nasaSource').textContent='Open NASA image record · '+nasaId;$('nasaSource').style.display='inline'}
+ }).catch(error=>{
+  if(locationRequest!==requestId)return;
+  $('nasaStatus').textContent='NASA archive image unavailable: '+error.message;
+ }).finally(()=>generateFunFact(requestId));
+}
+$('locClose').onclick=()=>$('locPanel').classList.remove('open');
+$('factRefresh').onclick=()=>selectedLocation&&generateFunFact(selectedLocation.requestId);
+const wld=(e)=>[mv.x+(e.offsetX-bc.width/2)/mv.s,mv.z+(e.offsetY-bc.height/2)/mv.s];
+const landmarks=[
+ {name:'Bradbury Landing',sol:3,note:'Curiosity touchdown area'},
+ {name:'Yellowknife Bay',sol:130,note:'Early sedimentary-rock field site'},
+ {name:'Pahrump Hills',sol:753,note:'Lower Mount Sharp foothills'},
+ {name:'Murray Buttes',sol:1448,note:'Layered buttes traverse'},
+ {name:'Vera Rubin Ridge',sol:1800,note:'Hematite-bearing ridge traverse'},
+ {name:'Glen Torridon',sol:2300,note:'Clay-bearing unit traverse'},
+ {name:'Gediz Vallis region',sol:3974,note:'Upper Mount Sharp / channel region'}
+].map(m=>{const p=roverPoints.reduce((a,b)=>Math.abs(b.sol-m.sol)<Math.abs(a.sol-m.sol)?b:a,roverPoints[0]);return Object.assign({},m,{point:p})}).filter(m=>m.point);
+$('milestones').textContent=landmarks.map((m,i)=>(i+1)+'. '+m.name+' · ~Sol '+m.point.sol).join('\n');
+const GV=$('galeview'),galeCanvas=$('galeCanvas'),gctx=galeCanvas.getContext('2d');
+let galeOpen=false,galeDrag=null,galeView={lon:0,lat:0,scale:1},galeLayer=galeDTMLayers[0];
+function setupDTMGallery(){
+ const gallery=$('dtmLayers');
+ galeDTMLayers.forEach(layer=>{
+  const button=document.createElement('button');button.type='button';button.className='dtm-layer';
+  button.dataset.layer=layer.id;button.setAttribute('aria-pressed',String(layer===galeLayer));
+  const thumb=document.createElement('canvas');thumb.width=128;thumb.height=72;
+  thumb.getContext('2d').drawImage(layer.image,0,0,thumb.width,thumb.height);
+  const image=document.createElement('img');image.alt=layer.description;image.src=thumb.toDataURL();
+  const title=document.createElement('span');title.textContent=layer.name;
+  button.append(image,title);button.onclick=()=>{
+   galeLayer=layer;
+   gallery.querySelectorAll('.dtm-layer').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+   drawGale();
+  };
+  gallery.append(button);
+ });
+}
+setupDTMGallery();
+const terrainGallery=$('terrainGallery'),galleryToggle=$('gLayers');
+galleryToggle.onclick=()=>{
+ const open=terrainGallery.style.display!=='block';
+ terrainGallery.style.display=open?'block':'none';galleryToggle.setAttribute('aria-expanded',String(open));
+};
+$('terrainGalleryClose').onclick=()=>{terrainGallery.style.display='none';galleryToggle.setAttribute('aria-expanded','false')};
+const galeBounds={
+ lonMin:Math.min(mj.lon_left,...roverPoints.map(p=>p.lon)),lonMax:Math.max(mj.lon_right,...roverPoints.map(p=>p.lon)),
+ latMin:Math.min(mj.lat_bottom,...roverPoints.map(p=>p.lat)),latMax:Math.max(mj.lat_top,...roverPoints.map(p=>p.lat))
+};
+function galeFit(){
+ const lonSpan=galeBounds.lonMax-galeBounds.lonMin,latSpan=galeBounds.latMax-galeBounds.latMin;
+ galeView={lon:(galeBounds.lonMin+galeBounds.lonMax)/2,lat:(galeBounds.latMin+galeBounds.latMax)/2,
+  scale:Math.min((innerWidth-100)/lonSpan,(innerHeight-250)/latSpan)*.84};galeView.lat+=45/galeView.scale;drawGale();
+}
+function galeXY(lon,lat){return {x:innerWidth/2+(lon-galeView.lon)*galeView.scale,y:innerHeight/2+(galeView.lat-lat)*galeView.scale}}
+function drawGale(){
+ if(!galeOpen)return;
+ if(galeCanvas.width!==innerWidth||galeCanvas.height!==innerHeight){galeCanvas.width=innerWidth;galeCanvas.height=innerHeight}
+ gctx.setTransform(1,0,0,1,0,0);gctx.fillStyle='#171411';gctx.fillRect(0,0,galeCanvas.width,galeCanvas.height);
+ const step=.02,left=galeView.lon-innerWidth/(2*galeView.scale),right=galeView.lon+innerWidth/(2*galeView.scale);
+ const top=galeView.lat+innerHeight/(2*galeView.scale),bottom=galeView.lat-innerHeight/(2*galeView.scale);
+ gctx.strokeStyle='rgba(255,255,255,.07)';gctx.fillStyle='rgba(255,255,255,.45)';gctx.lineWidth=1;gctx.font='11px Consolas';
+ for(let lon=Math.ceil(left/step)*step;lon<right;lon+=step){const q=galeXY(lon,galeView.lat);gctx.beginPath();gctx.moveTo(q.x,0);gctx.lineTo(q.x,galeCanvas.height);gctx.stroke();gctx.fillText(lon.toFixed(2)+'°E',q.x+3,innerHeight-12)}
+ for(let lat=Math.ceil(bottom/step)*step;lat<top;lat+=step){const q=galeXY(galeView.lon,lat);gctx.beginPath();gctx.moveTo(0,q.y);gctx.lineTo(galeCanvas.width,q.y);gctx.stroke();gctx.fillText(Math.abs(lat).toFixed(2)+'°S',6,q.y-3)}
+ const tl=galeXY(mj.lon_left,mj.lat_top),br=galeXY(mj.lon_right,mj.lat_bottom);
+ gctx.drawImage(galeLayer.image,tl.x,tl.y,br.x-tl.x,br.y-tl.y);gctx.strokeStyle='#ffb347';gctx.lineWidth=2;gctx.strokeRect(tl.x,tl.y,br.x-tl.x,br.y-tl.y);
+ if(roverPoints.length){gctx.beginPath();roverPoints.forEach((p,i)=>{const q=galeXY(p.lon,p.lat);i?gctx.lineTo(q.x,q.y):gctx.moveTo(q.x,q.y)});
+  gctx.strokeStyle='#f4f0e5';gctx.lineWidth=2;gctx.stroke();
+  const first=galeXY(roverPoints[0].lon,roverPoints[0].lat),last=galeXY(roverPoints[roverPoints.length-1].lon,roverPoints[roverPoints.length-1].lat);
+  [[first,'START · SOL '+roverPoints[0].sol], [last,'LATEST DATA · SOL '+roverPoints[roverPoints.length-1].sol]].forEach(([q,t])=>{gctx.fillStyle='#fff';gctx.beginPath();gctx.arc(q.x,q.y,4,0,Math.PI*2);gctx.fill();gctx.fillText(t,q.x+7,q.y-7)});
+ }
+ if(path&&path.length){gctx.beginPath();path.forEach((p,i)=>{const ll=toLL(p[0],p[1]),q=galeXY(ll[1],ll[0]);i?gctx.lineTo(q.x,q.y):gctx.moveTo(q.x,q.y)});
+  gctx.strokeStyle='#48e6df';gctx.lineWidth=3;gctx.stroke()}
+ const markerOffsets=[[-9,-8],[9,8]];
+ landmarks.forEach((m,i)=>{const q=galeXY(m.point.lon,m.point.lat),off=markerOffsets[i]||[0,0],x=q.x+off[0],y=q.y+off[1];
+  if(off[0]||off[1]){gctx.strokeStyle='rgba(126,231,255,.7)';gctx.lineWidth=1;gctx.beginPath();gctx.moveTo(q.x,q.y);gctx.lineTo(x,y);gctx.stroke()}
+  gctx.fillStyle='#7ee7ff';gctx.beginPath();gctx.arc(x,y,8,0,Math.PI*2);gctx.fill();gctx.strokeStyle='#10212a';gctx.lineWidth=2;gctx.stroke();
+  gctx.fillStyle='#10212a';gctx.font='bold 10px Consolas';gctx.textAlign='center';gctx.textBaseline='middle';gctx.fillText(String(i+1),x,y);gctx.textAlign='left';gctx.textBaseline='alphabetic'});
+ const [playerLat,playerLon]=toLL(P.x,P.z),player=galeXY(playerLon,playerLat);
+ gctx.fillStyle='#ffb347';gctx.beginPath();gctx.arc(player.x,player.y,6,0,Math.PI*2);gctx.fill();gctx.strokeStyle='#23170c';gctx.lineWidth=2;gctx.stroke();
+ gctx.fillStyle='#ffdda8';gctx.font='bold 12px Consolas';gctx.fillText('YOU · local DTM',player.x+9,player.y+16);
+ livePeers.forEach((peer,id)=>{const q=galeXY(peer.lon,peer.lat);gctx.fillStyle='#ff5a9d';gctx.beginPath();gctx.arc(q.x,q.y,6,0,Math.PI*2);gctx.fill();gctx.fillStyle='#fff';gctx.font='bold 10px Consolas';gctx.fillText(id.slice(0,4),q.x+8,q.y-7)});
+}
+function openGale(){if(!roverPoints.length){say('Curiosity waypoint data is unavailable; cannot draw the traverse.',4000);return}
+ galeOpen=true;MV.style.display='none';GV.style.display='block';galeFit()}
+function closeGale(){galeOpen=false;GV.style.display='none';if(mopen){MV.style.display='block';mdraw()}}
+galeCanvas.onpointerdown=e=>{galeDrag={x:e.clientX,y:e.clientY,lon:galeView.lon,lat:galeView.lat};galeCanvas.setPointerCapture(e.pointerId)};
+galeCanvas.onpointermove=e=>{if(galeDrag){galeView.lon=galeDrag.lon-(e.clientX-galeDrag.x)/galeView.scale;galeView.lat=galeDrag.lat+(e.clientY-galeDrag.y)/galeView.scale;drawGale()}};
+galeCanvas.onpointerup=e=>{
+ if(galeDrag&&Math.hypot(e.clientX-galeDrag.x,e.clientY-galeDrag.y)<5){
+  const lon=galeView.lon+(e.clientX-innerWidth/2)/galeView.scale,lat=galeView.lat-(e.clientY-innerHeight/2)/galeView.scale;
+  showLocation(lat,lon);
+ }
+ galeDrag=null;
+};
+galeCanvas.onwheel=e=>{e.preventDefault();const factor=Math.exp(-e.deltaY*.001);
+ galeView.scale=Math.max(300,Math.min(50000,galeView.scale*factor));galeView.lon-=(e.offsetX-innerWidth/2)/galeView.scale-(e.offsetX-innerWidth/2)/(galeView.scale/factor);
+ galeView.lat+=(e.offsetY-innerHeight/2)/galeView.scale-(e.offsetY-innerHeight/2)/(galeView.scale/factor);drawGale()};
+$('gCenter').onclick=()=>{
+ galeView.lon=(mj.lon_left+mj.lon_right)/2;galeView.lat=(mj.lat_top+mj.lat_bottom)/2;
+ galeView.scale=Math.min(innerWidth*.68/Math.abs(mj.lon_right-mj.lon_left),innerHeight*.68/Math.abs(mj.lat_top-mj.lat_bottom),50000);drawGale();
+};
+$('gClose').onclick=()=>{terrainGallery.style.display='none';galleryToggle.setAttribute('aria-expanded','false');closeGale()};
+function mdraw(){if(!mopen)return;if(bc.width!=innerWidth||bc.height!=innerHeight){bc.width=innerWidth;bc.height=innerHeight}
+ bx.setTransform(1,0,0,1,0,0);bx.fillStyle='#120c0a';bx.fillRect(0,0,bc.width,bc.height);
+ bx.setTransform(mv.s,0,0,mv.s,bc.width/2-mv.x*mv.s,bc.height/2-mv.z*mv.s);bx.drawImage(mlay===1?slopeImg:mlay===2?gripCanvas:cv,0,0,ext,ext);const u=1/mv.s;
+ if(path){bx.strokeStyle='#48e6df';bx.lineWidth=3*u;bx.beginPath();path.forEach((q,i)=>i?bx.lineTo(q[0],q[1]):bx.moveTo(q[0],q[1]));bx.stroke()}
+ bx.fillStyle='rgba(255,255,255,.8)';trail.forEach(q=>bx.fillRect(q[0],q[1],2*u,2*u));
+ bx.fillStyle='#ffb347';bx.fillRect(hab.x-6*u,hab.z-6*u,12*u,12*u);bx.font=13*u+'px Consolas';bx.fillText('Base',hab.x+9*u,hab.z+4*u);
+ stops.forEach((q,i)=>{bx.fillStyle=q.done?'#888':'#7ee7ff';bx.beginPath();bx.arc(q.x,q.z,6*u,0,7);bx.fill();bx.fillText('Stop '+(i+1),q.x+9*u,q.z+4*u)});
+ if(pin){bx.fillStyle='#ff5a4d';bx.beginPath();bx.arc(pin[0],pin[1],7*u,0,7);bx.fill()}
+ bx.save();bx.translate(P.x,P.z);bx.rotate(yaw);bx.fillStyle='#fff';bx.strokeStyle='#000';bx.lineWidth=u;bx.beginPath();bx.moveTo(0,-11*u);bx.lineTo(7*u,8*u);bx.lineTo(-7*u,8*u);bx.closePath();bx.fill();bx.stroke();bx.restore();
+ livePeers.forEach((peer,id)=>{const z=(peer.lat-mj.lat_top)/(mj.lat_bottom-mj.lat_top)*ext,x=(peer.lon-mj.lon_left)/(mj.lon_right-mj.lon_left)*ext;if(x>=0&&z>=0&&x<=ext&&z<=ext){bx.fillStyle='#ff5a9d';bx.beginPath();bx.arc(x,z,7*u,0,Math.PI*2);bx.fill();bx.fillStyle='#fff';bx.font=11*u+'px Consolas';bx.fillText(id.slice(0,4),x+9*u,z-7*u)}});
+}
+function updateShareStatus(){
+ const now=Date.now();livePeers.forEach((peer,id)=>{if(now-peer.lastSeen>3000)livePeers.delete(id)});
+ const count=livePeers.size,status=$('shareStatus');
+ $('shareBtn').textContent=$('gShare').textContent=liveSharing?'Stop live sharing':'Share live position';
+ if(liveSharing||count){
+  status.style.display='block';
+  status.textContent=(liveSharing?'This tab is sharing the simulated position':'Receiving simulated position')+
+   (count?' · '+count+' other tab'+(count===1?'':'s'):'')+'. Same browser/origin only; not GPS.';
+ } else status.style.display='none';
+}
+function sendLivePosition(){
+ if(!liveChannel)return;
+ const [lat,lon]=toLL(P.x,P.z);liveChannel.postMessage({type:'position',id:shareId,lat,lon});
+}
+if(liveChannel)liveChannel.onmessage=e=>{
+ const msg=e.data;if(!msg||typeof msg.id!=='string'||msg.id===shareId)return;
+ if(msg.type==='leave')livePeers.delete(msg.id);
+ else if(msg.type==='position'&&Number.isFinite(msg.lat)&&Number.isFinite(msg.lon)&&Math.abs(msg.lat)<=90&&Math.abs(msg.lon)<=360)
+  livePeers.set(msg.id,{lat:msg.lat,lon:msg.lon,lastSeen:Date.now()});
+ updateShareStatus();mdraw();drawGale();
+};
+function toggleLiveSharing(){
+ if(!liveChannel){say('This browser does not support same-browser live sharing.',3500);return}
+ liveSharing=!liveSharing;
+ if(liveSharing){sendLivePosition();shareTimer=setInterval(()=>{sendLivePosition();updateShareStatus()},500)}
+ else{clearInterval(shareTimer);shareTimer=null;liveChannel.postMessage({type:'leave',id:shareId})}
+ updateShareStatus();drawGale();
+}
+$('shareBtn').onclick=toggleLiveSharing;$('gShare').onclick=toggleLiveSharing;
+addEventListener('pagehide',()=>{if(liveSharing&&liveChannel){clearInterval(shareTimer);liveChannel.postMessage({type:'leave',id:shareId})}});
+function updateGripLegend(){ $('gripkey').style.display=(mopen?mlay===2:$('lay').value==='grip')?'block':'none'; }
+function togMap(){mopen=!mopen;MV.style.display=mopen?'block':'none';if(mopen){if(document.exitPointerLock)document.exitPointerLock();mv.x=P.x;mv.z=P.z;mdraw()}updateGripLegend()}
+function setPin(x,z){if(x<0||z<0||x>ext||z>ext)return;pin=[x,z];const ok=plan(x,z,'Route to pin');const ll=toLL(x,z);showLocation(ll[0],ll[1]);
+ $('mro').textContent='Pin '+ll[0].toFixed(4)+'°, '+ll[1].toFixed(4)+'°. '+(ok?$('rinfo').textContent+'. Press "Walk to pin".':'No safe route: that ground is too steep or cut off.');mdraw()}
+bc.onmousedown=e=>{dg={x:e.clientX,y:e.clientY,mx:mv.x,mz:mv.z,m:0}};
+bc.onmousemove=e=>{if(dg){const dx=e.clientX-dg.x,dy=e.clientY-dg.y;dg.m=Math.max(dg.m,Math.abs(dx)+Math.abs(dy));mv.x=dg.mx-dx/mv.s;mv.z=dg.mz-dy/mv.s;mdraw()}};
+bc.onmouseup=e=>{if(dg&&dg.m<5){const w=wld(e);setPin(w[0],w[1])}dg=null};
+bc.onwheel=e=>{e.preventDefault();const w=wld(e),f=Math.exp(-e.deltaY*.0015);mv.s=Math.max(.08,Math.min(4,mv.s*f));mv.x=w[0]-(e.offsetX-bc.width/2)/mv.s;mv.z=w[1]-(e.offsetY-bc.height/2)/mv.s;mdraw()};
+$('mlay').onclick=()=>{mlay=(mlay+1)%3;$('mlay').textContent='Map: '+['photo','slope','grip'][mlay];mdraw();updateGripLegend()};$('mx').onclick=togMap;$('bM').onclick=togMap;$('mgo').onclick=()=>{if(path){auto=true;togMap()}};
+$('mopt').onclick=optimizeTour;$('mgale').onclick=openGale;
+$('q').onkeydown=e=>{e.stopPropagation();if(e.key!='Enter')return;const v=e.target.value.toLowerCase(),m=v.match(/stop\s*(\d)/),c=v.match(/(-?\d+\.?\d*)[ ,]+(-?\d+\.?\d*)/);let t=null;
+ if(/base|hab/.test(v))t=[hab.x,hab.z];else if(m&&stops[m[1]-1])t=[stops[m[1]-1].x,stops[m[1]-1].z];
+ else if(c){t=[(+c[2]-mj.lon_left)/(mj.lon_right-mj.lon_left)*ext,(+c[1]-mj.lat_top)/(mj.lat_bottom-mj.lat_top)*ext]}
+ if(t){mv.x=t[0];mv.z=t[1];mv.s=Math.max(mv.s,.6);setPin(t[0],t[1])}else $('mro').textContent='Not found. Try: base, stop 2, or -4.83, 137.30'};
+$('q').onkeyup=e=>e.stopPropagation();   // assumed suit walking speed (m/s), suit air (s), baseline dose rate (mSv/h)
+$('fric').oninput=e=>{soilMu=Number(e.target.value);$('fricv').textContent=soilMu.toFixed(2);$('slp').textContent=(Math.atan(soilMu)*180/Math.PI).toFixed(1)+'°';drawGripMap();mats.grip.map.needsUpdate=true;mdraw()};
+$('slp').textContent=(Math.atan(soilMu)*180/Math.PI).toFixed(1)+'°';
+function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(galeOpen)drawGale()}
+addEventListener('resize',size);size();
+$('gl').addEventListener('click',()=>$('gl').requestPointerLock&&$('gl').requestPointerLock());
+addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw+=e.movementX*.0022;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.0022))}});
+addEventListener('keydown',e=>{keys[e.code]=1;if(e.code=='KeyV'){view=view=='fp'?'ov':'fp';$('vw').value=view}
+ if(e.code=='Space')e.preventDefault();
+ if(galeOpen&&(e.code=='KeyM'||e.code=='Escape'))closeGale();
+ else{if(e.code=='KeyM')togMap();if(e.code=='Escape'&&mopen)togMap()}
+ if(e.code=='KeyR')doPlan();if(e.code=='KeyF')doFollow();if(e.code=='KeyB')doAbort()});
+addEventListener('keyup',e=>keys[e.code]=0);
+addEventListener('wheel',e=>{D=Math.max(80,Math.min(3000,D*(1+e.deltaY*.001)))});
+$('vw').onchange=e=>view=e.target.value;
+$('lay').onchange=e=>{mesh.material=mats[e.target.value];updateGripLegend()};
+$('gridOverlay').onchange=e=>{gridTarget=e.target.checked?1:0};
+function sunUpdate(){const t=+$('tod').value,f=(t-8)/8,el=Math.PI/180*(8+62*Math.sin(Math.PI*f)),az=Math.PI/2+Math.PI*f;
+ SD.set(Math.cos(el)*Math.sin(az),Math.sin(el),-Math.cos(el)*Math.cos(az));skyU.sd.value.copy(SD);
+ const k=Math.sin(el),day=.3+.7*Math.min(1,k*1.5);sun.intensity=.2+1.2*k;sun.color.setRGB(1,.95-.3*(1-k),.88-.5*(1-k));
+ skyU.hor.value.setRGB(.85*day,.64*day,.46*day);skyU.top.value.setRGB(.5*day,.4*day,.36*day);S.fog.color.setRGB(.85*day,.64*day,.46*day);
+ $('todv').textContent=Math.floor(t)+':'+String(Math.round(t%1*60)).padStart(2,'0')}
+$('tod').oninput=sunUpdate;sunUpdate();
+const fmt=s=>{s=Math.max(0,s|0);return (s/3600|0)+':'+String((s%3600)/60|0).padStart(2,'0')};
+const mc=$('mini').getContext('2d'),K=200/ext;let fr=0,t0=performance.now();
+
+function mini(){mc.drawImage(slopeImg,0,0,200,200);
+ if(path){mc.strokeStyle='#48e6df';mc.lineWidth=2;mc.beginPath();path.forEach((q,i)=>i?mc.lineTo(q[0]*K,q[1]*K):mc.moveTo(q[0]*K,q[1]*K));mc.stroke()}
+ mc.fillStyle='rgba(255,255,255,.7)';trail.forEach(p=>mc.fillRect(p[0]*K,p[1]*K,2,2));
+ mc.fillStyle='#ffb347';mc.fillRect(hab.x*K-4,hab.z*K-4,8,8);
+ stops.forEach(s=>{mc.fillStyle=s.done?'#888':'#7ee7ff';mc.beginPath();mc.arc(s.x*K,s.z*K,4,0,7);mc.fill()});
+ mc.save();mc.translate(P.x*K,P.z*K);mc.rotate(yaw);mc.fillStyle='#fff';mc.strokeStyle='#000';
+ mc.beginPath();mc.moveTo(0,-8);mc.lineTo(5,6);mc.lineTo(-5,6);mc.closePath();mc.fill();mc.stroke();mc.restore()}
+
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,(now-t0)/1000);t0=now;
+ gridFade+=(gridTarget-gridFade)*Math.min(1,dt*4);terrainGrid.visible=gridFade>.01;
+ if(terrainGrid.visible){
+  gridMaterial.uniforms.uOpacity.value=gridFade*(.2+.045*(.5+.5*Math.sin(now*.0018)));
+  gridMaterial.uniforms.uNearEnd.value=view==='fp'?130:30;
+  gridMaterial.uniforms.uTime.value=now/1000;
+ }
+ if(routeGlow&&routeCore)routeGlow.material.opacity=.2+.14*(.5+.5*Math.sin(now*.002));
+ const thermal=thermalUpdate(dt);
+ if(auto&&path){if(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)auto=false;else{const q=path[Math.min(pi,path.length-1)],dx=q[0]-P.x,dz=q[1]-P.z,d=Math.hypot(dx,dz),sp=16*dt;
+  if(d<4){pi++;if(pi>=path.length){auto=false;say('Arrived.',2500)}}
+  else{const k=Math.min(sp,d)/d;walked+=Math.min(sp,d);P.x+=dx*k;P.z+=dz*k;let df=Math.atan2(dx,-dz)-yaw;df=Math.atan2(Math.sin(df),Math.cos(df));yaw+=df*Math.min(1,dt*4);pitch*=.95;
+   if(Math.hypot(P.x-trail[trail.length-1][0],P.z-trail[trail.length-1][1])>6)trail.push([P.x,P.z])}}}
+ const fw=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),st=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+ const slope=terrainSlopeAt(P.x,P.z),grade=slope.degrees;
+ const tractionUse=slope.rise/soilMu;
+ const gripStatus=tractionUse>=1?'SLIPPING':tractionUse>=.85?'NEAR LIMIT':tractionUse>=.65?'CAUTION':'GOOD';
+ if(tractionUse>=.85&&!suitState.gripWarning){suitState.gripWarning=1;say(tractionUse>=1?'GRIP LOSS: insufficient friction for this slope.':'Low traction reserve: slow down or choose flatter ground.',3000)}
+ else if(tractionUse<.75)suitState.gripWarning=0;
+ if(fw||st){
+  const dirX=Math.sin(yaw)*fw+Math.cos(yaw)*st,dirZ=-Math.cos(yaw)*fw+Math.sin(yaw)*st;
+  const norm=Math.hypot(dirX,dirZ)||1;
+  const traction=Math.max(0.2,1-Math.max(0,tractionUse-.5)*.8);
+  const speedCap=(keys.ShiftLeft?18:8)*(1-Math.max(0,grade-8)/28)*Math.max(0.55,1-Math.max(0,suitState.tempC-30.4)/12);
+  const targetX=(dirX/norm)*speedCap,targetZ=(dirZ/norm)*speedCap;
+  suitState.vx += (targetX-suitState.vx) * Math.min(1, 3.4 * dt * traction);
+  suitState.vz += (targetZ-suitState.vz) * Math.min(1, 3.4 * dt * traction);
+  const slow=Math.max(0.25,1 - dt*2.5);
+  suitState.vx *= slow; suitState.vz *= slow;
+  const nextX=P.x+suitState.vx*dt,nextZ=P.z+suitState.vz*dt;
+  if(nextX<8||nextZ<8||nextX>ext-8||nextZ>ext-8){say('Edge of the mapped area.',1500);suitState.vx*= -0.25;suitState.vz*= -0.25;}
+  else if(cls(nextX,nextZ)>=2){say('Blocked: that ground is steeper than 20°. Find another way around.',1800);suitState.vx*= -0.1;suitState.vz*= -0.1;}
+  else{walked+=Math.hypot(nextX-P.x,nextZ-P.z);P.x=nextX;P.z=nextZ;if(Math.hypot(P.x-trail[trail.length-1][0],P.z-trail[trail.length-1][1])>6)trail.push([P.x,P.z])}
+ } else if(tractionUse<=1) {
+  suitState.vx *= Math.exp(-4.5*dt); suitState.vz *= Math.exp(-4.5*dt);
+ }
+ if(tractionUse>1&&cls(P.x,P.z)<2){
+  const slideAcceleration=3.71*(Math.sin(slope.angle)-soilMu*Math.cos(slope.angle));
+  suitState.vx+=slope.downX*slideAcceleration*dt;
+  suitState.vz+=slope.downZ*slideAcceleration*dt;
+ }
+ const py=hAt(P.x,P.z);
+ if(keys.Space&&J<=.001&&vy<=0){vy=3.6;puff(P.x,py,P.z,14)}vy-=3.71*dt;J+=vy*dt;if(J<0){if(vy<-1.5)puff(P.x,py,P.z,Math.min(30,-vy*6|0));J=0;vy=0}
+ const stp=Math.hypot(P.x-lx,P.z-lz);lx=P.x;lz=P.z;if(stp>0&&J<.01){ft+=stp;if(ft>2.2){ft=0;puff(P.x,py,P.z,5)}}
+ stepParticles(dt);
+ if(view=='fp'){cam.position.set(P.x,py+1.7+J,P.z);cam.rotation.set(pitch,-yaw,0,'YXZ')}
+ else{const fx=Math.sin(yaw),fz=-Math.cos(yaw),ex=P.x-fx*D*.55,ez=P.z-fz*D*.55;cam.position.set(ex,Math.max(py+D*.85,hAt(ex,ez)+25),ez);cam.lookAt(P.x,py,P.z)}
+ updateRouteReadout();
+ stops.forEach(s=>{if(!s.done&&Math.hypot(P.x-s.x,P.z-s.z)<30){s.done=true;s.m.material.color.set(0x888888);say('Science stop reached. Take images and samples (10 min added to the EVA clock).',3500);
+  const pim=$('pimg');pim.onload=()=>{$('photo').dataset.ready='true';if(!$('photo').classList.contains('hud-hidden'))$('photo').style.display='block';updateHudMenu()};
+  pim.onerror=()=>{$('photo').dataset.ready='false';$('photo').style.display='none';updateHudMenu()};pim.src='photos/stop'+(stops.indexOf(s)+1)+'.jpg'}});
+ const done=stops.filter(s=>s.done).length,el=walked/WALK+done*600,solar=$('sev').checked,dose=el/3600*DOSE_H*(solar?30:1);
+ const dh=Math.hypot(P.x-hab.x,P.z-hab.z),margin=AIR-el-dh*1.4/WALK;
+ $('hd').textContent=Math.round((yaw*180/Math.PI%360+360)%360)+'°';
+ $('el').textContent=Math.round(py+hmin)+' m';
+ const g=cls(P.x,P.z);$('gr').textContent=GN[g];$('gr').className=g>=2?'bad':'';
+ $('mu').textContent=soilMu.toFixed(2);
+ $('slp').textContent=(Math.atan(soilMu)*180/Math.PI).toFixed(1)+'°';
+ $('trac').textContent=Math.round(tractionUse*100)+'%';
+ $('trac').className=tractionUse>=1?'bad':tractionUse>=.85?'warn':'';
+ $('grip').textContent=gripStatus;
+ $('grip').className=tractionUse>=1?'bad':tractionUse>=.85?'warn':'';
+ $('thm').textContent=thermal.temp.toFixed(1)+'°C';
+ $('tm').textContent=fmt(el);$('o2').textContent=fmt(AIR-el);$('ds').textContent=dose.toFixed(3)+' mSv';$('db').textContent=Math.round(dh)+' m';
+ $('mg').textContent=fmt(margin)+(margin<0?' (late)':'');$('mg').className=margin<1800?'bad':'';
+ const open=stops.filter(s=>!s.done).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
+ if(open){const dx=open.x-P.x,dz=open.z-P.z;$('ns').textContent=(stops.indexOf(open)+1)+' of '+stops.length;
+  $('nb').textContent=Math.round((Math.atan2(dx,-dz)*180/Math.PI+360)%360)+'°';$('nd').textContent=Math.round(Math.hypot(dx,dz))+' m away'}
+ else{$('ns').textContent='all done';$('nb').textContent='-';$('nd').textContent='head back to base'}
+ if(solar&&!say.s){say.s=1;say('Solar particle event: dose rate is now 30 times higher (illustrative). Return to base.',0)}
+ if(!solar&&say.s){say.s=0;$('alert').style.display='none'}
+ if(margin<1800&&!solar&&!say.r){say.r=1;say('Return margin is under 30 minutes. Head back to base now.',4000)}
+ if(margin>=1800)say.r=0;
+ if(++fr%6==0){mini();if(galeOpen)drawGale()}if(mopen&&fr%3==0)mdraw();if(fr%30==0)updateShareStatus();
+ sun.target.position.set(P.x,py,P.z);sun.position.set(P.x,py,P.z).addScaledVector(SD,1500);sun.target.updateMatrixWorld();skyM.position.copy(cam.position);sunDisc.position.copy(cam.position).addScaledVector(SD,4500);
+ R.render(S,cam)}
+requestAnimationFrame(loop);
+}
+</script></body></html>
